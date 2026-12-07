@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!*.py
+!apply/
+!apply/**
+!apply_config.example.json

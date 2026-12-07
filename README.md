@@ -99,3 +99,43 @@ If a posting cannot be read, paste its text into `out/<company>-<role>/job.txt` 
 Config: copy `apply_config.example.json` to `apply_config.json` (git-ignored) and fill in your details.
 
 Tests: `pytest -q`. See `STATUS.md` for what is not done.
+
+## Web UI and API
+
+A second way to use the same pipeline: a web UI (`web/`, Next.js, a static site) that talks to a small HTTP API (`api.py`). The API runs where Chrome and your LLM login are; the web UI holds no secrets and can be hosted anywhere, for example on Vercel.
+
+Start the API:
+
+```bash
+APPLY_LLM=cli uvicorn api:app --port 8000
+```
+
+Start the UI locally (or open the hosted one):
+
+```bash
+cd web
+pnpm install
+pnpm dev        # http://localhost:3000
+```
+
+Open Settings in the UI once and enter the API address (default `http://localhost:8000`) and, if you set one, the token. Pages: Apply (one job or a tracker CSV, live steps, files to open and download), Recruiters, History, Settings.
+
+API settings (environment variables):
+
+| Variable | What it does |
+|---|---|
+| `OUTREACHR_API_TOKEN` | When set, every call needs `Authorization: Bearer <token>`. When not set, the API answers only requests from this machine. Set it before you expose the API to a network. |
+| `OUTREACHR_ALLOWED_ORIGINS` | Comma-separated sites allowed to call the API from a browser. Default `http://localhost:3000`. Add the address of your hosted UI, then restart the API. |
+| `OUTREACHR_OUT` | Folder for the packs. Default `out`. |
+
+The API fetches only public web addresses, accepts uploads up to 5 MB per file, and runs at most two jobs at a time.
+
+The UI is deployed at https://outreachr-seven.vercel.app. To use it with an API on your machine, start the API with that address allowed:
+
+```bash
+OUTREACHR_ALLOWED_ORIGINS=http://localhost:3000,https://outreachr-seven.vercel.app APPLY_LLM=cli uvicorn api:app --port 8000
+```
+
+To deploy your own copy: `cd web && vercel deploy` (or import the repository in Vercel with Root Directory `web`, framework Next.js, no environment variables), then add its address to `OUTREACHR_ALLOWED_ORIGINS`.
+
+Hosting the API: `docker build -t outreachr-api .` gives an image with Chromium. Run it with `OUTREACHR_API_TOKEN`, `OUTREACHR_ALLOWED_ORIGINS`, an LLM key (`GEMINI_API_KEY` or `OPENAI_API_KEY`) and a model id (`GEMINI_MODEL`, `OPENAI_MODEL` or `LLM_MODEL`). The `claude` CLI backend is not available in the image. Mount a volume at `/data` to keep packs and history.

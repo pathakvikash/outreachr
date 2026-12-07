@@ -103,6 +103,7 @@ def test_cover_prompt_has_name_and_no_contact(master):
     assert "sign the letter with this name): Asha Rao" in prompt
     assert "asha@example.com" not in prompt and "11111" not in prompt
     assert "even to say you want to learn it" in prompt
+    assert "at most 200 words" in prompt and "under 200 words" in prompt
 
 
 def test_prompt_carries_listed_role_unless_placeholder(master):

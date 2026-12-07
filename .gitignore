@@ -10,3 +10,6 @@ out/
 apply_config.json
 skip_companies.txt
 .claude/
+web/node_modules/
+web/.next/
+web/out/

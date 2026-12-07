@@ -1,9 +1,11 @@
 """Jobs from a URL, a text file or CSV tracker rows; posting fetch; atomic CSV write-back."""
 import csv
 import io
+import ipaddress
 import os
 import re
 import shutil
+import socket
 import tempfile
 import urllib.error
 import urllib.request
@@ -208,10 +210,31 @@ def html_to_text(markup: str) -> Tuple[str, str]:
     return "\n".join(line for line in lines if line), " ".join(parser.title.split())
 
 
-def http_get(url: str) -> Tuple[int, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (apply-pipeline)"})
+def _check_public(url: str) -> None:
+    """Refuse non-http(s) URLs and any host that resolves to a non-public address."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("not a web url")
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+    except socket.gaierror as e:
+        raise OSError("lookup failed") from e
+    if not infos or not all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos):
+        raise ValueError("address not allowed")
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_public(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def http_get(url: str) -> Tuple[int, str]:
+    _check_public(url)  # ponytail: DNS could change between this check and the connect; pin the address if this ever faces hostile users
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (apply-pipeline)"})
+    opener = urllib.request.build_opener(_PublicRedirects)
+    try:
+        with opener.open(req, timeout=20) as resp:
             return resp.status, resp.read().decode(resp.headers.get_content_charset() or "utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, ""
@@ -225,9 +248,9 @@ def load_posting(job: Job, fetch: Fetcher = http_get) -> Tuple[Optional[str], st
         try:
             code, body = fetch(job.url)
         except ValueError:
-            return "Needs you", "apply link is not a URL, save the posting text to job.txt"
-        except OSError as e:
-            return "Needs you", f"could not fetch the posting ({e}), save the posting text to job.txt"
+            return "Needs you", "apply link is not a public web address, save the posting text to job.txt"
+        except OSError:
+            return "Needs you", "could not fetch the posting, save the posting text to job.txt"
         if code in (404, 410):
             return "Closed", f"HTTP {code}"
         if code >= 400:
