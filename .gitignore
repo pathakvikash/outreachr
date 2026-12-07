@@ -3,3 +3,10 @@
 __pycache__/
 *.py[cod]
 .streamlit/secrets.toml
+.venv/
+out/
+*.sqlite
+.pytest_cache/
+apply_config.json
+skip_companies.txt
+.claude/

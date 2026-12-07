@@ -4,12 +4,11 @@ import datetime
 import argparse
 import hashlib
 from typing import Any, Dict, List, Optional
-from crewai import Crew, Process
+import sys
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
 from models import db_session, init_db, RecruiterOutreach, UsageLog, UserProfile
-from agents import RecruiterOutreachAgents, RecruiterOutreachTasks
 
 # Load environment variables
 load_dotenv()
@@ -123,10 +122,10 @@ def save_outreach(
                 RecruiterOutreach.linkedin_url == linkedin_url,
                 RecruiterOutreach.profile_hash == profile_hash,
                 RecruiterOutreach.prompt_version == prompt_version,
-                RecruiterOutreach.search_mode == search_mode,
             ).first()
 
             if existing:
+                existing.search_mode = search_mode
                 existing.recruiter_name = item.get("recruiter_name")
                 existing.reason_for_ranking = item.get("reason_for_ranking")
                 existing.draft_message = item.get("draft_message")
@@ -273,6 +272,9 @@ def run_recruiter_outreach(company_name: str, job_role: str, resume_content: str
     Run the recruiter outreach process: Check cache, or run agents.
     Returns dictionary with 'results' (list) and 'usage' (dict).
     """
+    from crewai import Crew, Process
+    from agents import RecruiterOutreachAgents, RecruiterOutreachTasks
+
     init_db()
     company_key = normalize_key(company_name)
     role_key = normalize_key(job_role)
@@ -355,6 +357,9 @@ def run_recruiter_outreach(company_name: str, job_role: str, resume_content: str
 
 def run_profile_parsing(resume_text: str) -> Dict:
     """Run the agent to parse and summarize the resume."""
+    from crewai import Crew, Process
+    from agents import RecruiterOutreachAgents, RecruiterOutreachTasks
+
     init_db()
     
     agents = RecruiterOutreachAgents()
@@ -384,6 +389,9 @@ def run_profile_parsing(resume_text: str) -> Dict:
 
 def run_job_application(job_description: str) -> Dict:
     """Run the agent to generate application assets."""
+    from crewai import Crew, Process
+    from agents import RecruiterOutreachAgents, RecruiterOutreachTasks
+
     init_db()
     
     # Fetch Profile
@@ -416,7 +424,14 @@ def run_job_application(job_description: str) -> Dict:
     return {"results": output, "usage": usage}
 
 def main():
-    parser = argparse.ArgumentParser(description="Find and draft outreach for recruiters.")
+    if len(sys.argv) > 1 and sys.argv[1] == "apply":
+        from apply.cli import main as apply_main
+        return apply_main(sys.argv[2:])
+
+    parser = argparse.ArgumentParser(
+        description="Find and draft outreach for recruiters.",
+        epilog="Job applications: python main.py apply --help",
+    )
     parser.add_argument("--company", required=True, help="Target Company Name")
     parser.add_argument("--role", required=True, help="Target Job Role")
     parser.add_argument("--resume", help="Path to candidate's resume (PDF)")
@@ -434,4 +449,4 @@ def main():
     print(json.dumps(data.get("results"), indent=2))
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
