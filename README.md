@@ -6,14 +6,16 @@ This project automates the process of finding and drafting outreach messages to 
 
 1.  **Install Dependencies**:
     ```bash
-    pip install -r requirements.txt
+    uv venv --python 3.12
+    uv pip install -r requirements.txt
     ```
 
 2.  **Environment Variables**:
     Create a `.env` file in the root directory or set the variables.
 
-    Required:
-    - `OPENAI_API_KEY`: API key for your LLM provider (e.g., OpenAI).
+    Required (recruiter outreach and Apply with `APPLY_LLM=litellm`):
+    - An API key: `GEMINI_API_KEY` or `OPENAI_API_KEY`.
+    - A model id: `GEMINI_MODEL`, `OPENAI_MODEL` or `LLM_MODEL`. There is deliberately no default model id; without one the app will not run.
 
     Optional:
     - `TAVILY_API_KEY`: API key for Tavily Search (required for real search).
@@ -49,3 +51,51 @@ The output is a JSON list:
   }
 ]
 ```
+
+## Apply
+
+Apply prepares an application pack for each job: a one-page resume tailored from your master resume, a cover letter, answers to standard questions and a report. It checks the posting, your fit and the resume before writing anything. It never submits an application; you do that yourself.
+
+Setup: install as above. Chrome is needed for the PDF; set `CHROME_PATH` if it is not at the default location.
+
+LLM backend, chosen with `APPLY_LLM`:
+- `cli`: uses the local `claude` CLI.
+- `litellm` (default): needs `GEMINI_API_KEY` or `OPENAI_API_KEY` and a model id in `GEMINI_MODEL`, `OPENAI_MODEL` or `LLM_MODEL`. There is no default model id.
+
+Commands:
+
+```bash
+python main.py apply --master master.html --job https://company.example/careers/123
+python main.py apply --master master.html --job posting.txt --company Acme --role "AI Engineer"
+python main.py apply --master master.html --jobs tracker.csv --config apply_config.json --out out
+```
+
+The same flow is in the Streamlit app, in the "Apply" tab (`streamlit run app.py`).
+
+Master resume HTML shape:
+- `h1` for the name and two `p.center` lines for the header.
+- `h2` for each section.
+- A `table` row per entry (role and company on the left, dates in `td.right`).
+- `ul/li` for bullets.
+- `<p><b>Label:</b> items</p>` for skill lines.
+
+Tracker CSV:
+- Columns read: Status, Company, Role, City, Work mode, Experience asked, Stack, Apply link.
+- Columns written: Status, Resume, Notes.
+- Rows that run: Status empty, "To apply" or "Needs you". All other rows are skipped unless you pass `--force`. With `--force`, an "Applied" row keeps its Status and Resume cells and its pack is regenerated in `out/<company>-<role>-redo/`, so what you submitted is not overwritten.
+- Two rows with the same company and role get separate folders (`...-row<N>`, the row's line in the sheet).
+- A Status column is required.
+
+Output: `out/<company>-<role>/` holds `resume.html`, `resume.pdf` (one page), `cover-letter.md`, `answers.md` and `report.md`.
+
+Statuses:
+- `Ready`: the pack is written and the checks passed.
+- `Needs you`: something needs a person, such as an unreadable posting or a failed check. See `report.md`.
+- `Not a fit`: the posting does not match your config (location, years asked, skipped company).
+- `Closed`: the posting is no longer open.
+
+If a posting cannot be read, paste its text into `out/<company>-<role>/job.txt` and run again.
+
+Config: copy `apply_config.example.json` to `apply_config.json` (git-ignored) and fill in your details.
+
+Tests: `pytest -q`. See `STATUS.md` for what is not done.

@@ -67,6 +67,42 @@ class UserProfile(Base):
 
 
 
+class JobApplication(Base):
+    __tablename__ = 'job_applications'
+    __table_args__ = (
+        UniqueConstraint("company", "role", "url", name="uq_job_application"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    company = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    url = Column(String, nullable=False, default="")
+    status = Column(String, nullable=False)
+    resume_path = Column(String, nullable=True)
+    cover_letter_path = Column(String, nullable=True)
+    notes = Column(Text, nullable=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+
+def save_job_application(db, company, role, url, status, resume_path=None, cover_letter_path=None, notes=None):
+    """Upsert on the unique constraint's columns (company, role, url)."""
+    url = url or ""
+    row = db.query(JobApplication).filter(
+        JobApplication.company == company,
+        JobApplication.role == role,
+        JobApplication.url == url,
+    ).first()
+    if row is None:
+        row = JobApplication(company=company, role=role, url=url)
+        db.add(row)
+    row.status = status
+    row.resume_path = resume_path
+    row.cover_letter_path = cover_letter_path
+    row.notes = notes
+    row.updated_at = datetime.datetime.utcnow()
+    return row
+
+
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///recruiter_outreach.db")
 
 engine = create_engine(DATABASE_URL, echo=False)

@@ -1,0 +1,22 @@
+@page { size: A4; margin: 10mm 12mm; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height: 1.3; color: #111; background: #fff; }
+h1 { font-size: 18pt; letter-spacing: 0.5px; text-align: center; }
+.headline { text-align: center; font-size: 10pt; margin-top: 2px; }
+.contact { text-align: center; font-size: 9.2pt; margin-top: 2px; }
+.contact a { color: #111; text-decoration: none; }
+h2 { font-size: 10.2pt; text-transform: uppercase; letter-spacing: 0.6px; border-bottom: 1px solid #111; margin: 7px 0 3px; padding-bottom: 1px; }
+.row { display: flex; justify-content: space-between; gap: 12px; margin-top: 3px; }
+.row .right { white-space: nowrap; }
+ul { padding-left: 15px; margin-top: 1px; }
+li { margin-bottom: 1px; }
+p.summary { margin-top: 2px; }
+.skills li { list-style: none; margin-left: -15px; }
+.airy li { margin-bottom: 2.6px; }
+.airy h2 { margin-top: 9px; }
+.airy .row { margin-top: 4.5px; }
+.semi li { margin-bottom: 1.8px; }
+.semi h2 { margin-top: 8px; }
+.roomy li { margin-bottom: 3.6px; }
+.roomy h2 { margin-top: 11px; }
+.roomy .row { margin-top: 5.5px; }

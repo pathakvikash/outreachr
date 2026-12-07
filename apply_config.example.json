@@ -1,0 +1,14 @@
+{
+  "contact": "you@example.com | +00 00000 00000 | Your City (open to relocating)",
+  "allowed_locations": ["Your City", "Remote"],
+  "max_minimum_years": 2,
+  "skip_companies": ["Example Corp"],
+  "skip_companies_path": "skip_companies.txt",
+  "answers": {
+    "Current location": "Your City",
+    "Total experience": "X years",
+    "Notice period": "X days",
+    "Expected pay": "Your figure"
+  },
+  "extra_banned_words": []
+}
