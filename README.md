@@ -130,6 +130,12 @@ API settings (environment variables):
 
 The API fetches only public web addresses, accepts uploads up to 5 MB per file, and runs at most two jobs at a time.
 
-Hosting the UI on Vercel: import this repository, set Root Directory to `web`, framework Next.js, no environment variables. Then add the site's address to `OUTREACHR_ALLOWED_ORIGINS`.
+The UI is deployed at https://outreachr-seven.vercel.app. To use it with an API on your machine, start the API with that address allowed:
+
+```bash
+OUTREACHR_ALLOWED_ORIGINS=http://localhost:3000,https://outreachr-seven.vercel.app APPLY_LLM=cli uvicorn api:app --port 8000
+```
+
+To deploy your own copy: `cd web && vercel deploy` (or import the repository in Vercel with Root Directory `web`, framework Next.js, no environment variables), then add its address to `OUTREACHR_ALLOWED_ORIGINS`.
 
 Hosting the API: `docker build -t outreachr-api .` gives an image with Chromium. Run it with `OUTREACHR_API_TOKEN`, `OUTREACHR_ALLOWED_ORIGINS`, an LLM key (`GEMINI_API_KEY` or `OPENAI_API_KEY`) and a model id (`GEMINI_MODEL`, `OPENAI_MODEL` or `LLM_MODEL`). The `claude` CLI backend is not available in the image. Mount a volume at `/data` to keep packs and history.

@@ -21,7 +21,7 @@ Last updated 2026-12-07 (web UI and API added the same day). This file is the ha
 | `app.py` | Streamlit "Apply" tab: same run from the browser, with live step status, a progress bar, toasts and download buttons. |
 | `models.py` | `JobApplication` table and `save_job_application` (upsert on company, role, url). |
 | `api.py` | HTTP API around the pipeline and the recruiter flow (Starlette). Token or this-machine-only access, allowed-origins check, progress streamed as NDJSON, generated files served by name. |
-| `web/` | Next.js static web UI: Apply, Recruiters, History, Settings. It calls the API from the browser; it has no server code and no secrets. |
+| `web/` | Next.js static web UI: Apply, Recruiters, History, Settings. Deployed at https://outreachr-seven.vercel.app (Vercel project `outreachr`, deployed from the CLI; no Git auto-deploy is connected). It calls the API from the browser; it has no server code and no secrets. |
 | `Dockerfile` | Image of the API with Chromium, for hosting the API. Built and tested locally: Chromium renders a one-page PDF inside the container. |
 | `tests/` | 278 Python tests with an invented fixture resume, plus 4 Node tests in `web/`. No network, no real LLM. One test uses real Chrome and skips itself when Chrome cannot start. |
 
