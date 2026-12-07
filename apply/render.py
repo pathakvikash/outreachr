@@ -1,5 +1,6 @@
 """PDF via headless Chrome, page counting, and the drop-bullets-until-one-page loop."""
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -41,6 +42,7 @@ def html_to_pdf(html_path: str, pdf_path: str) -> None:
         cmd = [
             chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
             f"--user-data-dir={profile}", f"--print-to-pdf={os.path.abspath(pdf_path)}",
+            *shlex.split(os.getenv("CHROME_FLAGS", "")),  # e.g. "--no-sandbox" in a container, where Chrome runs as root
             "file://" + os.path.abspath(html_path),
         ]
         try:

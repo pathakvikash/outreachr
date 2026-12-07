@@ -4,6 +4,7 @@ from apply.llm import LLM
 from apply.master import Master
 
 MAX_WORDS = 250
+TARGET_WORDS = 200  # ask for less than the limit: the LLM overshoots
 
 
 def build_prompt(master: Master, job_text: str, feedback: str = "") -> str:
@@ -19,7 +20,7 @@ Candidate profile:
 Job description:
 {job_text[:12000]}
 
-Deliverable: a short email pitch, max {MAX_WORDS} words.
+Deliverable: a short email pitch, at most {TARGET_WORDS} words.
 
 Use only facts present in the candidate profile and job description.
 Do not invent employers, metrics, credentials, or shared connections.
@@ -27,7 +28,7 @@ Plain verbs (built, added, wrote, moved, fixed, cut). Do not attach a result as 
 
 Return valid JSON only:
 {{
-    "cover_letter": "Email pitch under {MAX_WORDS} words"
+    "cover_letter": "Email pitch under {TARGET_WORDS} words"
 }}
 """
     if feedback:

@@ -1,6 +1,6 @@
 # Status: the "apply" pipeline
 
-Last updated 2026-12-07. This file is the handoff: what exists, how to run it, what is not done, and what was decided without asking.
+Last updated 2026-12-07 (web UI and API added the same day). This file is the handoff: what exists, how to run it, what is not done, and what was decided without asking.
 
 ## What exists
 
@@ -20,7 +20,10 @@ Last updated 2026-12-07. This file is the handoff: what exists, how to run it, w
 | `apply/cli.py`, `main.py` | `python main.py apply ...`. The old `python main.py --company ... --role ...` recruiter flow is unchanged. |
 | `app.py` | Streamlit "Apply" tab: same run from the browser, with live step status, a progress bar, toasts and download buttons. |
 | `models.py` | `JobApplication` table and `save_job_application` (upsert on company, role, url). |
-| `tests/` | 247 tests with an invented fixture resume. No network, no real LLM. One test uses real Chrome and skips itself when Chrome cannot start. |
+| `api.py` | HTTP API around the pipeline and the recruiter flow (Starlette). Token or this-machine-only access, allowed-origins check, progress streamed as NDJSON, generated files served by name. |
+| `web/` | Next.js static web UI: Apply, Recruiters, History, Settings. It calls the API from the browser; it has no server code and no secrets. |
+| `Dockerfile` | Image of the API with Chromium, for hosting the API. Built and tested locally: Chromium renders a one-page PDF inside the container. |
+| `tests/` | 278 Python tests with an invented fixture resume, plus 4 Node tests in `web/`. No network, no real LLM. One test uses real Chrome and skips itself when Chrome cannot start. |
 
 Also fixed in the existing code: the recruiter upsert in `main.py::save_outreach` now filters on exactly the unique constraint's columns (it used to raise `IntegrityError` when a mock row and a real row shared company, role and URL); requirements are pinned and `pandas` is listed; the retired default model id is gone (see "LLM" below); `crewai` is imported only inside the recruiter functions, so `apply` never loads it.
 
@@ -37,6 +40,10 @@ APPLY_LLM=cli python main.py apply --master master.html --jobs tracker.csv --con
 
 pytest -q
 streamlit run app.py
+
+# web UI + API (see README, "Web UI and API")
+APPLY_LLM=cli uvicorn api:app --port 8000
+cd web && pnpm install && pnpm dev
 ```
 
 Chrome must be installed for the PDF (`CHROME_PATH` if it is somewhere unusual). Each job writes `out/<company>-<role>/` with `resume.html`, `resume.pdf`, `cover-letter.md`, `answers.md`, `report.md` and `posting.txt` (the posting text that was used).
@@ -79,6 +86,8 @@ What to take from this: the pipeline is safer than the manual process (it cannot
 
 ## Not done
 
+0. **The API is not hosted anywhere.** The web UI works against an API on your own machine. To use it from a phone or another computer, host the Docker image with a token and an LLM API key plus model id (the `claude` CLI login does not exist in a container).
+
 1. **Skill lines are all-or-nothing.** The LLM orders whole lines; it cannot reorder items inside a line, merge lines or drop a line to save space. Next step: let it return an item order per line and a list of lines to drop, still validated against the master.
 2. **Bullets cannot be shortened.** A "short form" per bullet in the master (written by the user, picked by id) would keep the no-invention rule and recover the space.
 3. **Submission.** Phase 1 stops at the pack. Filling the form is done by the user or by a browser agent reading `out/<job>/`.
@@ -102,9 +111,14 @@ What to take from this: the pipeline is safer than the manual process (it cannot
 - **In a CLI batch a failed database save is silent** (the CSV and the files are still written). The Streamlit tab shows a warning.
 - **Chrome** sometimes writes the PDF and then exits with an error code. The code accepts a freshly written, non-empty PDF and ignores the exit code.
 - **One retry.** A failed check is fed back to the LLM once. A second failure is "Needs you".
+- **Web UI and API:** the server-side URL check resolves the host and then connects, so a hostile DNS server could still switch the address in between; a cancelled batch keeps the rows that finished before the cancel; the hosted image is about 3.3 GB because of the recruiter flow's dependencies; Safari may block a hosted (https) page from calling an API on `http://localhost`.
 - `models.py` uses `datetime.utcnow()`, which is deprecated in Python 3.12 (warnings only).
 
 ## Decisions made without asking (defaults; change them if they are wrong)
+
+- **The web UI is a static site and the API stays with you.** Vercel cannot run Chrome or the `claude` CLI, and this way the resume never passes through a third host. A hosted API is possible (Dockerfile) but is your call.
+- **With no token the API answers only this machine**, and in every mode it refuses a browser request from a site that is not in `OUTREACHR_ALLOWED_ORIGINS`.
+- **Cover letters are asked for at 200 words; the check stays at 250.** A real run came back at 259 words twice when the prompt said 250.
 
 - **Experience limit:** `max_minimum_years` defaults to 2. A posting whose minimum is above it is "Not a fit". A range whose top is above 3 passes with a "stretch" note. So "2-4 years" passes with a note and "3+ years" does not pass.
 - **Which tracker rows run:** only rows whose Status is empty, "To apply" or "Needs you". Every other status, including ones the pipeline does not know ("Interview"), is skipped and its row is left untouched. `--force` reruns everything, but a row that was "Applied" keeps its Status and Resume cells and is regenerated in `<company>-<role>-redo/`, so the pack that was submitted is never overwritten.
@@ -118,7 +132,9 @@ What to take from this: the pipeline is safer than the manual process (it cannot
 
 ## How it was reviewed
 
-Three review rounds by a separate reviewer that did not write the code, each followed by fixes with a regression test per finding. The fixes of the third round were read by the coordinating session and not sent to a fourth review, to stop the loop; what the reviewer rated minor and was not fixed is listed under "Known limits" above.
+The web UI and API had one review by a separate reviewer (one blocker: other websites could drive an API running without a token; fixed, with tests), and the fixes were read by the coordinating session.
+
+For the pipeline: three review rounds by a separate reviewer that did not write the code, each followed by fixes with a regression test per finding. The fixes of the third round were read by the coordinating session and not sent to a fourth review, to stop the loop; what the reviewer rated minor and was not fixed is listed under "Known limits" above.
 
 ## Differences from the product doc
 

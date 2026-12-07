@@ -121,3 +121,19 @@ def test_truncated_pdf_is_rejected_and_removed(tmp_path, monkeypatch):
     with pytest.raises(render.RenderError, match="incomplete"):
         html_to_pdf(str(html_path), str(pdf_path))
     assert not pdf_path.exists()
+
+
+def test_chrome_flags_env_is_passed_to_chrome(tmp_path, monkeypatch):
+    """Containers run Chrome as root and need --no-sandbox; CHROME_FLAGS carries it."""
+    script = tmp_path / "chrome"
+    script.write_text(
+        '#!/bin/sh\nfor a in "$@"; do case "$a" in --print-to-pdf=*) out="${a#--print-to-pdf=}";; esac; done\n'
+        'printf "%%PDF-1.4\\n%s\\n%%%%EOF" "$*" > "$out"\n'
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("CHROME_PATH", str(script))
+    monkeypatch.setenv("CHROME_FLAGS", "--no-sandbox --disable-dev-shm-usage")
+    html_path, pdf_path = tmp_path / "r.html", tmp_path / "r.pdf"
+    html_path.write_text("<p>x</p>")
+    html_to_pdf(str(html_path), str(pdf_path))
+    assert b"--no-sandbox --disable-dev-shm-usage file://" in pdf_path.read_bytes()

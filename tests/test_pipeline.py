@@ -167,3 +167,68 @@ def test_unsure_location_is_needs_you_not_not_a_fit(master, tmp_path):
     result, _ = run(master, ApplyConfig(allowed_locations=["Testville"], skip_companies=["Acme"]), tmp_path, [],
                     fetch=lambda url: (200, banner))
     assert result.status == "Not a fit"
+
+
+# ---- fetch safety (no network) -------------------------------------------------
+
+def _resolve(monkeypatch, mapping):
+    import socket
+
+    def fake(host, port, *a, **kw):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port)) for ip in mapping.get(host, [host])]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake)
+
+
+@pytest.fixture
+def opener(monkeypatch):
+    import urllib.request
+
+    calls = []
+
+    def build(*handlers):
+        class Op:
+            def open(self, *a, **kw):
+                calls.append(a)
+                raise AssertionError("connected")
+        return Op()
+
+    monkeypatch.setattr(urllib.request, "build_opener", build)
+    return calls
+
+
+@pytest.mark.parametrize("url", [
+    "file:///etc/hosts", "ftp://x/y", "http://127.0.0.1:1/", "http://169.254.169.254/latest/",
+    "http://internal.example/", "http://mixed.example/",
+])
+def test_http_get_refuses_before_connecting(monkeypatch, opener, url):
+    from apply import jobs
+
+    _resolve(monkeypatch, {"internal.example": ["10.0.0.5"], "mixed.example": ["93.184.216.34", "10.0.0.5"]})
+    with pytest.raises(ValueError):
+        jobs.http_get(url)
+    assert opener == []
+    status, note = jobs.load_posting(jobs.Job(url=url))
+    assert status == "Needs you" and "Errno" not in note and "10.0.0.5" not in note and "169.254" not in note
+
+
+def test_redirect_to_private_address_refused(monkeypatch):
+    import urllib.request
+    from apply import jobs
+
+    _resolve(monkeypatch, {"public.example": ["93.184.216.34"]})
+    handler = jobs._PublicRedirects()
+    req = urllib.request.Request("http://public.example/")
+    with pytest.raises(ValueError):
+        handler.redirect_request(req, None, 302, "Found", {}, "http://127.0.0.1/")
+    assert handler.redirect_request(req, None, 302, "Found", {}, "http://public.example/b") is not None
+
+
+def test_fetch_oserror_note_is_fixed_wording(master):
+    from apply import jobs
+
+    def fail(url):
+        raise OSError(111, "Errno 111 refused 10.0.0.5")
+
+    status, note = jobs.load_posting(jobs.Job(url="http://x.example/"), fail)
+    assert status == "Needs you" and "Errno" not in note and "10.0.0.5" not in note
